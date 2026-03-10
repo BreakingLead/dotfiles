@@ -1,48 +1,29 @@
+# Config
 
-# tools
-def check-install-and-then [program : string, if_then?: closure, if_fail?: closure] {
-  if ($env.SHLVL >= 2) {return ;}
-  if (which $program | is-empty ) {
-    print -e $"(ansi red)<!> (ansi green)($program)(ansi yellow) is not installed(ansi reset)"
-    if ($if_fail != null) {
-      do $if_fail
-    }
-  } else {
-    do $if_then
-  }
-}
+use std/util "path add"
 
-
-# envs
 $env.config.show_banner = false
-
-$env.PROMPT_COMMAND = {||
-    let username = $"(ansi yellow)(whoami)(ansi reset)"
-
-
-    let dir = match (do -i { $env.PWD | path relative-to $nu.home-dir }) {
-        null => $env.PWD
-        '' => '~'
-        $relative_pwd => ([~ $relative_pwd] | path join)
-    }
-
-    let path_color = (if (is-admin) { ansi red_bold } else { ansi green_bold })
-
-    let separator_color = (if (is-admin) { ansi light_red_bold } else { ansi light_green_bold })
-
-    let path_segment = $"($username) ($path_color)($dir)(ansi reset)"
-
-    $path_segment | str replace --all (char path_sep) $"($separator_color)(char path_sep)($path_color)"
-}
-
 $env.EDITOR = "nvim"
 $env.config.buffer_editor = "nvim"
 
-# fix ssh git@github.com ??? why that works
-# whatever anyway it works
+# Prompt: username (green/red) path
+$env.PROMPT_COMMAND = {||
+    let username = $"(ansi yellow)(whoami)(ansi reset)"
+    let dir = match (do -i { $env.PWD | path relative-to $nu.home-dir }) {
+        null => $env.PWD
+        '' => '~'
+        $p => $"~(char path_sep)($p)"
+    }
+    let color = if (is-admin) { "red" } else { "green" }
+    $"(ansi yellow)($username) (ansi $color)($dir)(ansi reset)"
+}
+
+# Neovim sync fix for SSH
 $env.__NV_DISABLE_EXPLICIT_SYNC = 1
 
+# Aliases
 alias q = exit
+alias fg = job unfreeze
 alias zed = zeditor
 alias sps = sudo pacman -S
 alias spss = sudo pacman -Ss
@@ -50,56 +31,47 @@ alias spsyu = sudo pacman -Syu
 alias spsy = sudo pacman -Sy
 alias spr = sudo pacman -R
 alias sprsc = sudo pacman -Rsc
-alias zl = zellij 
+alias zl = zellij
 alias hx = helix
-
 alias dots = /usr/bin/git --git-dir=$"($env.HOME)/.dotfiles/" --work-tree=$"($env.HOME)"
 
-
-
-
-# PATH variable
-
-use std/util "path add"
-
-
-
-
-# About yazi
+# File manager
 def --env y [...args] {
-	let tmp = (mktemp -t "yazi-cwd.XXXXXX")
-	^yazi ...$args --cwd-file $tmp
-	let cwd = (open $tmp)
-	if $cwd != "" and $cwd != $env.PWD {
-		cd $cwd
-	}
-	rm -fp $tmp
+    let tmp = (mktemp -t "yazi-cwd.XXXXXX")
+    ^yazi ...$args --cwd-file $tmp
+    let cwd = (open $tmp)
+    if $cwd != "" and $cwd != $env.PWD { cd $cwd }
+    rm -fp $tmp
 }
 
-
-check-install-and-then "opam" { ||
-  opam env --shell=powershell | parse "$env:{key} = '{val}'" | transpose -rd | load-env
-  path add "~/.opam/default/bin/"
+# Check if program exists
+def check-install [program: string] {
+    if (which $program | is-empty) {
+        print -e $"(ansi red)<!> (ansi green)($program)(ansi yellow) not installed(ansi reset)"
+        return false
+    }
+    true
 }
 
-check-install-and-then "zoxide" { ||
-  source ~/.zoxide.nu
+# Tool initialization
+if (check-install opam) {
+    path add $"($env.HOME)/.opam/default/bin"
+    opam env --shell=powershell | parse "$env:{key} = '{val}'" | transpose -rd | load-env
 }
 
-check-install-and-then "ghcup" { ||
-  path add "~/.ghcup/bin/"
+if (check-install ghcup) { path add $"($env.HOME)/.ghcup/bin" }
+if (check-install elan) { path add $"($env.HOME)/.elan/bin" }
+if (check-install nix-env) { path add $"($env.HOME)/.nix-profile/bin" }
+if (check-install pnpm) { path add $"($env.HOME)/.local/share/pnpm" }
+if (true) {path add /mnt/c/Users/leadt/scoop/apps/vscode/current/bin/}
+if (check-install tv) {
+  mkdir ($nu.data-dir | path join "vendor/autoload")
+  tv init nu | save -f ($nu.data-dir | path join "vendor/autoload/tv.nu")
 }
 
-check-install-and-then "elan" { ||
-  path add "~/.elan/bin/"
-}
+source ~/.zoxide.nu
 
+path add ~/.local/bin/
 
-
-def cs [x: string] {
-  curl $"cheat.sh/($x)"
-}
-#
-# mkdir ($nu.data-dir | path join "vendor/autoload")
-# tv init nu | save -f ($nu.data-dir | path join "vendor/autoload/tv.nu")
-#
+# Utils
+def cs [x: string] { curl $"cheat.sh/($x)" }

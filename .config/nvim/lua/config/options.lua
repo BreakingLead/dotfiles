@@ -5,6 +5,13 @@
 --
 vim.o.clipboard = "unnamedplus"
 
-if os.execute("wl-copy") then
-  vim.g.clipboard = "wl-copy"
-end
+vim.lsp.config["zc_ls"] = {
+  cmd = { "zc", "lsp" },
+  filetypes = { "zenc", "zc" },
+}
+
+vim.lsp.enable("zc_ls")
+
+-- if os.execute("wl-copy") then
+--   vim.g.clipboard = "wl-copy"
+-- end
